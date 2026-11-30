@@ -137,7 +137,7 @@ nav button{flex:1;flex-direction:column;gap:3px;padding:4px 2px;font-size:10.5px
 <div id="gate" hidden><div class="gc"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js';document.head.appendChild(s)"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -206,9 +206,9 @@ $('#pc').onclick=async()=>{const els=$$('#grid .card');if(!els.length)return;con
 const v=$('#v'),cv=$('#cv');let stream,raf,last='',lt=0;
 const stat=(m,c)=>{const s=$('#st');s.textContent=m;s.className=c||'mu'};
 async function mark(id){const p=parts().find(x=>x.id===id);if(!p)return stat('QR tidak dikenal: '+id,'er');if(S.att[id])return stat(p.n+' sudah tercatat hadir ('+S.att[id]+')','wa');const ok=await setAtt(id,p);if(ok===false)return stat(p.n+' sudah tercatat hadir di perangkat lain','wa');if(ok)stat('✓ '+p.n+' hadir','ok')}
-async function startScan(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=stream;await v.play();$('.vh').hidden=true;$('#sb').textContent='Hentikan kamera';loop()}catch(e){stream=null;stat('Kamera langsung diblokir di tampilan ini ('+((e&&e.name)||'galat')+'). Pakai Ambil foto QR di atas, atau ketik ID manual.','er')}}
+async function startScan(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=stream;await v.play();$('.vh').hidden=true;$('#sb').textContent='Hentikan kamera'}catch(e){stream=null;stat('Kamera tidak dapat dibuka ('+((e&&e.name)||'galat')+'). Pakai Ambil foto QR di atas, atau ketik ID manual.','er');return}loop()}
 function stopScan(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;$('.vh').hidden=false;$('#sb').textContent='Mulai kamera'}
-function loop(){if(!stream)return;if(v.readyState===4){cv.width=v.videoWidth;cv.height=v.videoHeight;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0);const im=x.getImageData(0,0,cv.width,cv.height),r=jsQR(im.data,im.width,im.height);if(r&&r.data&&(r.data!==last||Date.now()-lt>2500)){last=r.data;lt=Date.now();mark(r.data.trim())}}raf=requestAnimationFrame(loop)}
+function loop(){if(!stream)return;if(typeof jsQR!=='function'){stat('Pembaca QR gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.','er');stopScan();return}if(v.readyState===4){cv.width=v.videoWidth;cv.height=v.videoHeight;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0);const im=x.getImageData(0,0,cv.width,cv.height),r=jsQR(im.data,im.width,im.height);if(r&&r.data&&(r.data!==last||Date.now()-lt>2500)){last=r.data;lt=Date.now();mark(r.data.trim())}}raf=requestAnimationFrame(loop)}
 $('#sb').onclick=()=>stream?stopScan():startScan();
 $('#qimg').onchange=$('#qimg2').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height);r?mark(r.data.trim()):stat('QR tidak terbaca','er')};im.src=URL.createObjectURL(f)};
 $('#mb').onclick=()=>{const t=$('#man').value.trim();if(t){mark(t);$('#man').value=''}};$('#man').onkeydown=e=>{if(e.key==='Enter')$('#mb').click()};
