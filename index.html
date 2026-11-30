@@ -92,6 +92,7 @@ th{font-size:12px;font-weight:600;color:var(--mu)}tr:hover td{background:#0b8a6b
 nav{position:fixed;top:auto;left:0;right:0;bottom:0;z-index:20;flex-direction:row;gap:0;background:var(--sf);border-top:1px solid var(--bd);padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
 nav button{flex:1;flex-direction:column;gap:3px;padding:4px 2px;font-size:10.5px;text-align:center}nav button::after{display:none}nav button span{line-height:1.15}}
 #gate{position:fixed;inset:0;z-index:50;background:var(--in);display:grid;place-items:center;padding:20px}#gate[hidden]{display:none}.gc{width:min(420px,100%);background:var(--sf);border-radius:20px;padding:22px}.gc textarea{width:100%;min-height:150px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx);padding:8px;font:12px monospace}.evbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:-6px 0 16px}.evbar select{max-width:280px}
+#scan select{background:#ffffff14;color:#fff;border-color:#ffffff30}#scan select option{color:#10231f}
 </style></head><body><div class="w">
 <header class="hero"><div><h1>Kartu Peserta<br>& Presensi QR</h1><p style="margin:0"><b id="hsub"></b><br><span id="hs2"></span></p></div><div class="stub"><div class="ring" id="rg"></div><div><b id="hn">0</b><span id="hd"></span></div></div></header>
 <div class="evbar"><select id="evsel"></select><button id="evnew">Acara baru</button><span class="mu" id="who"></span><button id="out">Keluar</button></div>
@@ -110,6 +111,7 @@ nav button{flex:1;flex-direction:column;gap:3px;padding:4px 2px;font-size:10.5px
 <label>Jenis huruf</label><select data-p="d.font"><option value="system-ui,sans-serif">Sans-serif</option><option value="Georgia,serif">Serif</option><option value="'Courier New',monospace">Monospace</option></select>
 <div id="els"></div><div class="r"><button id="rp">Reset posisi</button><button class="d" id="rt">Hapus template</button></div></div>
 </div>
+<div class="c"><h2>Sesi kehadiran</h2><p class="mu">Setiap sesi punya catatan waktu hadir sendiri (misalnya Pembukaan, Materi 1, Penutupan). Tambah, ubah nama, atau hapus sesi di sini.</p><div id="sesl"></div><div class="r"><button class="p" id="sesadd">Tambah sesi</button></div></div>
 <div class="c"><h2>Pratinjau</h2><div id="prev"></div></div></section>
 
 <section id="pes" class="pn"><div class="c"><h2>Unggah data Excel</h2>
@@ -122,6 +124,7 @@ nav button{flex:1;flex-direction:column;gap:3px;padding:4px 2px;font-size:10.5px
 <section id="kar" class="pn"><div class="c"><div class="r"><button class="p" id="pc">Unduh semua kartu (PDF)</button><span class="mu" id="pm"></span></div><div id="grid"></div></div></section>
 
 <section id="scan" class="pn"><div class="c"><h2>Scan QR Code peserta</h2>
+<div class="r"><label class="mu" style="margin:0">Sesi aktif</label><select class="sesel" style="max-width:240px"></select></div>
 <div class="r"><button class="p" id="sb">Mulai kamera</button><label style="margin:0" class="mu">Ambil foto QR: <input type="file" id="qimg2" accept="image/*" capture="environment"></label><label style="margin:0" class="mu">atau pilih foto: <input type="file" id="qimg" accept="image/*"></label></div>
 <div class="vf"><video id="v" playsinline muted></video><div class="fr"></div><p class="vh">Kamera belum aktif</p></div><canvas id="cv" hidden></canvas>
 <div id="st" class="mu">Arahkan kamera ke QR Code pada kartu.</div>
@@ -130,7 +133,7 @@ nav button{flex:1;flex-direction:column;gap:3px;padding:4px 2px;font-size:10.5px
 
 <section id="hadir" class="pn"><div class="c"><h2>Daftar hadir <span class="mu" id="sum"></span></h2>
 <div class="tiles"><div><b id="t1">0</b>Hadir</div><div><b id="t2">0</b>Belum hadir</div><div><b id="t3">0%</b>Kehadiran</div></div><div class="bar"><i id="bf"></i></div>
-<div class="r"><button class="p" id="xx">Ekspor Excel</button><button class="p" id="xp">Ekspor PDF</button><button class="d" id="rs">Reset kehadiran</button><span class="mu" id="hm"></span></div>
+<div class="r"><label class="mu" style="margin:0">Sesi aktif</label><select class="sesel" style="max-width:220px"></select><button class="p" id="xx">Ekspor Excel</button><button class="p" id="xp">Ekspor PDF</button><button class="d" id="rs">Reset sesi ini</button><span class="mu" id="hm"></span></div>
 <div class="ov"><table id="ht"></table></div></div></section></main></div>
 </div>
 
@@ -157,11 +160,11 @@ import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-ap
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DP=()=>({n:{x:50,y:55,s:6,c:'#1b1f2e',on:1},k:{x:50,y:62,s:3.6,c:'#555555',on:1},ev:{x:50,y:12,s:4.5,c:'#1b1f2e',on:0},lw:{x:50,y:93,s:3,c:'#555555',on:0},q:{x:50,y:80,s:30,on:1}});
-let S={ev:{name:'Pelatihan Contoh',org:'Nama Penyelenggara',place:'Aula Utama',time:'1 Januari 2027, 08.00 WIB'},d:{tpl:'',tw:3,th:4,mm:90,font:'system-ui,sans-serif',pos:DP()},rows:[],map:{n:'',i:'',k:''},att:{}};
-const DEF=JSON.stringify({ev:S.ev,d:S.d});
+let S={ev:{name:'Pelatihan Contoh',org:'Nama Penyelenggara',place:'Aula Utama',time:'1 Januari 2027, 08.00 WIB'},d:{tpl:'',tw:3,th:4,mm:90,font:'system-ui,sans-serif',pos:DP()},rows:[],map:{n:'',i:'',k:''},att:{},ref:{},sesi:[{id:'s1',name:'Sesi 1'}],cur:''};
+const DEF=JSON.stringify({ev:S.ev,d:S.d,sesi:S.sesi});
 const LS=(k,v)=>{try{return v===undefined?localStorage.getItem(k):localStorage.setItem(k,v)}catch(e){}};
 let eid=LS('kp_eid')||'',wid='',db,auth,evs=[],wu=[],eu=null,tm=0,lastA='',imp=false;
-const save=()=>{if(!eid||!db)return;clearTimeout(tm);tm=setTimeout(()=>{tm=0;lastA=JSON.stringify([S.ev,S.d]);setDoc(doc(db,'events',eid),{ev:S.ev,d:S.d,name:S.ev.name,u:Date.now()},{merge:true}).catch(e=>alert('Gagal menyimpan: '+e.message))},600)};
+const save=()=>{if(!eid||!db)return;clearTimeout(tm);tm=setTimeout(()=>{tm=0;lastA=JSON.stringify([S.ev,S.d,S.sesi]);setDoc(doc(db,'events',eid),{ev:S.ev,d:S.d,sesi:S.sesi,name:S.ev.name,u:Date.now()},{merge:true}).catch(e=>alert('Gagal menyimpan: '+e.message))},600)};
 const fillInputs=()=>$$('[data-p]').forEach(el=>{const[a,b]=el.dataset.p.split('.');el.type==='checkbox'?el.checked=!!S[a][b]:el.value=S[a][b]});
 function parts(){const seen={};return S.rows.map((r,x)=>{let id=String(S.map.i&&r[S.map.i]!=null?r[S.map.i]:'').trim()||('P'+String(x+1).padStart(3,'0'));if(seen[id])id+='-'+(x+1);seen[id]=1;return{id,n:String(r[S.map.n]==null?'':r[S.map.n]).trim(),k:S.map.k?String(r[S.map.k]==null?'':r[S.map.k]).trim():''}}).filter(p=>p.n)}
 const qc={};function qr(id){if(!qc[id]){const q=qrcode(0,'M');q.addData(id);q.make();qc[id]=q.createDataURL(5,0)}return qc[id]}
@@ -169,22 +172,33 @@ function card(p){const d=S.d,e=S.ev,W=360,H=Math.round(W*d.th/d.tw),P=d.pos,tx={
 const el=Object.keys(P).filter(k=>P[k].on).map(k=>k==='q'?`<div class="el" data-e="q" style="left:${P.q.x}%;top:${P.q.y}%;width:${P.q.s}%"><img src="${qr(p.id)}"><small style="font-size:${W*.026}px">${esc(p.id)}</small></div>`:`<div class="el t" data-e="${k}" style="left:${P[k].x}%;top:${P[k].y}%;color:${P[k].c};font-size:${P[k].s/100*W}px;${k==='n'?'font-weight:700;':''}">${esc(tx[k])}</div>`).join('');
 return `<div class="card" style="width:${W}px;height:${H}px;font-family:${d.font}">${d.tpl?`<img class="bg" src="${d.tpl}">`:''}${el}</div>`}
 function cardOld(p){const d=S.d,e=S.ev;return `<div class="card ${d.layout}" style="--ac:${d.ac};background:${d.bg};color:${d.tx};font-family:${d.font};border-radius:${d.radius}px"><div class="ch" style="background:${d.ac}">${d.logo?`<img src="${d.logo}">`:''}<div><b>${esc(e.name)}</b>${d.showOrg?`<small>${esc(e.org)}</small>`:''}</div></div><div class="cm"><div><div class="nm">${esc(p.n)}</div><div class="kt">${esc(p.k)}</div></div><div class="cq"><img src="${qr(p.id)}"><small>${esc(p.id)}</small></div></div>${d.showLoc?`<div class="cf">${esc(e.place)} · ${esc(e.time)}</div>`:''}</div>`}
-function pa(){const ps=parts(),n=ps.filter(p=>S.att[p.id]).length,t=ps.length,pc=t?Math.round(n/t*100):0;$('#hn').textContent=n;$('#hd').textContent='dari '+t+' peserta hadir';$('#rg').style.setProperty('--p',pc);$('#t1').textContent=n;$('#t2').textContent=t-n;$('#t3').textContent=pc+'%';$('#bf').style.width=pc+'%';$('#hsub').textContent=S.ev.name;$('#hs2').textContent=S.ev.place+', '+S.ev.time}
+const A=(id,k)=>(S.att[k||S.cur]||{})[id];
+const sn=k=>(S.sesi.find(x=>x.id===k)||{}).name||'';
+const cnt=k=>parts().filter(p=>A(p.id,k)).length;
+function curOk(){if(!S.sesi.find(x=>x.id===S.cur)){const l=LS('kp_ses');S.cur=S.sesi.find(x=>x.id===l)?l:S.sesi[0].id}}
+function pa(){curOk();const t=parts().length,n=cnt(),pc=t?Math.round(n/t*100):0;$('#hn').textContent=n;$('#hd').textContent='hadir di '+sn(S.cur)+', dari '+t+' peserta';$('#rg').style.setProperty('--p',pc);$('#t1').textContent=n;$('#t2').textContent=t-n;$('#t3').textContent=pc+'%';$('#bf').style.width=pc+'%';$('#hsub').textContent=S.ev.name;$('#hs2').textContent=S.ev.place+', '+S.ev.time}
 function renderCards(){pa();const ps=parts();$('#prev').innerHTML=card(ps[0]||{id:'P001',n:'Nama Peserta',k:'Instansi / Jabatan'});$('#grid').innerHTML=ps.length?ps.map(card).join(''):'<p class="mu">Belum ada data peserta. Unggah file Excel di langkah 2.</p>'}
 function renderMap(){const h=Object.keys(S.rows[0]||{}),o=(v,z)=>`<option value="">${z}</option>`+h.map(x=>`<option${x===v?' selected':''} value="${esc(x)}">${esc(x)}</option>`).join('');
 $('#map').innerHTML=h.length?`<div class="g"><div><label>Kolom nama</label><select data-m="n">${o(S.map.n,'(pilih)')}</select></div><div><label>Kolom ID</label><select data-m="i">${o(S.map.i,'(otomatis)')}</select></div><div><label>Kolom keterangan (instansi/jabatan)</label><select data-m="k">${o(S.map.k,'(tidak ada)')}</select></div></div>`:'';
 $$('[data-m]').forEach(s=>s.onchange=()=>{S.map[s.dataset.m]=s.value;save();renderAll()});
 const ps=parts();$('#cnt').textContent=ps.length?'('+ps.length+' peserta)':'';
 $('#tb').innerHTML=ps.length?'<tr><th>ID</th><th>Nama</th><th>Keterangan</th></tr>'+ps.slice(0,10).map(p=>`<tr><td>${esc(p.id)}</td><td>${esc(p.n)}</td><td>${esc(p.k)}</td></tr>`).join('')+(ps.length>10?`<tr><td colspan=3 class="mu">... dan ${ps.length-10} lainnya</td></tr>`:''):'<tr><td class="mu">Belum ada data.</td></tr>'}
-const rowsAtt=()=>parts().map((p,i)=>[i+1,p.id,p.n,p.k,S.att[p.id]?'Hadir':'Belum',S.att[p.id]||'']);
-function renderAtt(){pa();const ps=parts(),n=ps.filter(p=>S.att[p.id]).length;$('#sum').textContent=ps.length?`(${n} dari ${ps.length} hadir)`:'';
-$('#ht').innerHTML='<tr><th>No</th><th>ID</th><th>Nama</th><th>Keterangan</th><th>Status</th><th>Waktu</th><th></th></tr>'+(ps.length?ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.id)}</td><td>${esc(p.n)}</td><td>${esc(p.k)}</td><td><span class="chip ${S.att[p.id]?'ok':'no'}">${S.att[p.id]?'Hadir':'Belum'}</span></td><td>${esc(S.att[p.id]||'')}</td><td><button data-id="${esc(p.id)}">${S.att[p.id]?'Batalkan':'Tandai hadir'}</button></td></tr>`).join(''):'<tr><td colspan=7 class="mu">Belum ada peserta. Unggah data Excel di langkah 2.</td></tr>');
-const rc=ps.filter(p=>S.att[p.id]).sort((a,b)=>0).slice(-5).reverse();$('#lastlist').textContent=n?'Hadir: '+n+' dari '+ps.length+' peserta':''}
+const rowsAtt=()=>parts().map((p,i)=>[i+1,p.id,p.n,p.k,...S.sesi.map(x=>A(p.id,x.id)||'-'),S.sesi.filter(x=>A(p.id,x.id)).length+'/'+S.sesi.length]);
+const headAtt=()=>['No','ID','Nama','Keterangan',...S.sesi.map(x=>x.name),'Total sesi'];
+function renderAtt(){pa();const ps=parts(),n=cnt(),ss=S.sesi;$('#sum').textContent=ps.length?`(${sn(S.cur)}: ${n} dari ${ps.length} hadir)`:'';
+$('#ht').innerHTML='<tr><th>No</th><th>ID</th><th>Nama</th><th>Keterangan</th>'+ss.map(x=>`<th${x.id===S.cur?' style="color:var(--pr)"':''}>${esc(x.name)}</th>`).join('')+'<th>Total</th><th></th></tr>'+(ps.length?ps.map((p,i)=>`<tr><td>${i+1}</td><td>${esc(p.id)}</td><td>${esc(p.n)}</td><td>${esc(p.k)}</td>`+ss.map(x=>`<td>${A(p.id,x.id)?`<span class="chip ok">${esc(A(p.id,x.id))}</span>`:'<span class="chip no">Belum</span>'}</td>`).join('')+`<td>${ss.filter(x=>A(p.id,x.id)).length}/${ss.length}</td><td><button data-id="${esc(p.id)}">${A(p.id)?'Batalkan':'Tandai hadir'}</button></td></tr>`).join(''):`<tr><td colspan=${ss.length+6} class="mu">Belum ada peserta. Unggah data Excel di langkah 2.</td></tr>`);
+$('#lastlist').textContent=n?sn(S.cur)+': '+n+' dari '+ps.length+' peserta hadir':''}
+function fillSes(){curOk();$$('.sesel').forEach(e=>{e.innerHTML=S.sesi.map(x=>`<option value="${esc(x.id)}"${x.id===S.cur?' selected':''}>${esc(x.name||'(tanpa nama)')}</option>`).join('')})}
+$$('.sesel').forEach(e=>e.onchange=()=>{S.cur=e.value;LS('kp_ses',S.cur);fillSes();renderAtt()});
+function renderSes(){$('#sesl').innerHTML=S.sesi.map(x=>`<div class="r" data-s="${esc(x.id)}"><input type="text" value="${esc(x.name)}" style="max-width:260px"><button class="d"${S.sesi.length<2?' disabled':''}>Hapus</button></div>`).join('');
+$$('#sesl .r').forEach(r=>{const id=r.dataset.s;r.querySelector('input').oninput=e=>{S.sesi.find(x=>x.id===id).name=e.target.value;save();fillSes();renderAtt()};r.querySelector('button').onclick=()=>delSes(id)})}
+$('#sesadd').onclick=()=>{S.sesi.push({id:'s'+Date.now().toString(36),name:'Sesi '+(S.sesi.length+1)});save();renderSes();fillSes();renderAtt()};
+async function delSes(id){if(S.sesi.length<2)return;const rs=Object.values(S.ref[id]||{});if(!confirm('Hapus '+sn(id)+(rs.length?' beserta '+rs.length+' catatan kehadirannya':'')+'?'))return;for(let i=0;i<rs.length;i+=400){const b=writeBatch(db);rs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit()}S.sesi=S.sesi.filter(x=>x.id!==id);if(S.cur===id)S.cur=S.sesi[0].id;save();renderSes();fillSes();renderAtt()}
 const EL={n:'Nama',k:'Keterangan',ev:'Nama acara',lw:'Tempat & waktu',q:'QR Code'};
 function renderEls(){const P=S.d.pos;$('#els').innerHTML=Object.keys(EL).map(k=>`<div class="r" data-k="${k}"><label style="margin:0;min-width:130px"><input type="checkbox" class="on"${P[k].on?' checked':''}> ${EL[k]}</label>${k==='q'?'':`<input type="color" class="co" value="${P[k].c}">`}<input type="range" class="sz" min="${k==='q'?10:1.5}" max="${k==='q'?60:12}" step="0.1" value="${P[k].s}" title="Ukuran"></div>`).join('');
 $$('#els .r').forEach(r=>{const k=r.dataset.k,u=()=>{const o=S.d.pos[k];o.on=r.querySelector('.on').checked?1:0;if(r.querySelector('.co'))o.c=r.querySelector('.co').value;o.s=+r.querySelector('.sz').value;save();renderCards()};r.querySelectorAll('input').forEach(i=>i.oninput=u)})}
-const renderAll=()=>{renderMap();renderEls();renderCards();renderAtt()};
-$('#ht').onclick=e=>{const id=e.target.dataset&&e.target.dataset.id;if(!id)return;S.att[id]?delAtt(id):setAtt(id,parts().find(x=>x.id===id))};
+const renderAll=()=>{renderMap();renderEls();renderCards();renderSes();fillSes();renderAtt()};
+$('#ht').onclick=e=>{const id=e.target.dataset&&e.target.dataset.id;if(!id)return;A(id)?delAtt(id):setAtt(id,parts().find(x=>x.id===id))};
 
 $$('[data-p]').forEach(el=>{const[a,b]=el.dataset.p.split('.'),ck=el.type==='checkbox';ck?el.checked=!!S[a][b]:el.value=S[a][b];el.oninput=()=>{S[a][b]=ck?(el.checked?1:0):(el.type==='range'||el.type==='number'?+el.value:el.value);save();renderCards()}});
 $('#tplimg').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const m=Math.min(1,1000/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*m);c.height=Math.round(im.height*m);c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.d.tpl=c.toDataURL('image/jpeg',.8);if(S.d.tpl.length>950000){alert('Template terlalu besar (maksimal sekitar 700 KB). Perkecil ukuran gambar.');S.d.tpl='';return}S.d.tw=c.width;S.d.th=c.height;save();renderCards()};im.src=URL.createObjectURL(f)};
@@ -205,7 +219,7 @@ $('#pc').onclick=async()=>{const els=$$('#grid .card');if(!els.length)return;con
 
 const v=$('#v'),cv=$('#cv');let stream,raf,last='',lt=0;
 const stat=(m,c)=>{const s=$('#st');s.textContent=m;s.className=c||'mu'};
-async function mark(id){const p=parts().find(x=>x.id===id);if(!p)return stat('QR tidak dikenal: '+id,'er');if(S.att[id])return stat(p.n+' sudah tercatat hadir ('+S.att[id]+')','wa');const ok=await setAtt(id,p);if(ok===false)return stat(p.n+' sudah tercatat hadir di perangkat lain','wa');if(ok)stat('✓ '+p.n+' hadir','ok')}
+async function mark(id){const p=parts().find(x=>x.id===id);if(!p)return stat('QR tidak dikenal: '+id,'er');if(A(id))return stat(p.n+' sudah hadir di '+sn(S.cur)+' ('+A(id)+')','wa');const ok=await setAtt(id,p);if(ok===false)return stat(p.n+' sudah tercatat hadir di perangkat lain','wa');if(ok)stat('✓ '+p.n+' hadir ('+sn(S.cur)+')','ok')}
 async function startScan(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=stream;await v.play();$('.vh').hidden=true;$('#sb').textContent='Hentikan kamera'}catch(e){stream=null;stat('Kamera tidak dapat dibuka ('+((e&&e.name)||'galat')+'). Pakai Ambil foto QR di atas, atau ketik ID manual.','er');return}loop()}
 function stopScan(){cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;v.srcObject=null;$('.vh').hidden=false;$('#sb').textContent='Mulai kamera'}
 function loop(){if(!stream)return;if(typeof jsQR!=='function'){stat('Pembaca QR gagal dimuat. Periksa koneksi internet, lalu muat ulang halaman.','er');stopScan();return}if(v.readyState===4){cv.width=v.videoWidth;cv.height=v.videoHeight;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(v,0,0);const im=x.getImageData(0,0,cv.width,cv.height),r=jsQR(im.data,im.width,im.height);if(r&&r.data&&(r.data!==last||Date.now()-lt>2500)){last=r.data;lt=Date.now();mark(r.data.trim())}}raf=requestAnimationFrame(loop)}
@@ -213,22 +227,22 @@ $('#sb').onclick=()=>stream?stopScan():startScan();
 $('#qimg').onchange=$('#qimg2').onchange=e=>{const f=e.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{cv.width=im.width;cv.height=im.height;const x=cv.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height);r?mark(r.data.trim()):stat('QR tidak terbaca','er')};im.src=URL.createObjectURL(f)};
 $('#mb').onclick=()=>{const t=$('#man').value.trim();if(t){mark(t);$('#man').value=''}};$('#man').onkeydown=e=>{if(e.key==='Enter')$('#mb').click()};
 
-$('#xx').onclick=()=>{const ws=XLSX.utils.aoa_to_sheet([[S.ev.name],[S.ev.org+' | '+S.ev.place+' | '+S.ev.time],[],['No','ID','Nama','Keterangan','Status','Waktu Hadir'],...rowsAtt()]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Daftar Hadir');dl('Daftar-Hadir.xlsx',new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]))};
-$('#xp').onclick=()=>{const{jsPDF}=window.jspdf,doc=new jsPDF();doc.setFontSize(15);doc.text('Daftar Hadir: '+S.ev.name,14,16);doc.setFontSize(10);doc.text(S.ev.org+' | '+S.ev.place+' | '+S.ev.time,14,23);doc.autoTable({startY:29,head:[['No','ID','Nama','Keterangan','Status','Waktu Hadir']],body:rowsAtt(),styles:{fontSize:9}});dl('Daftar-Hadir.pdf',doc.output('blob'))};
-$('#rs').onclick=async()=>{if(confirm('Reset seluruh data kehadiran?'))await wipe('hadir')};
+$('#xx').onclick=()=>{const ws=XLSX.utils.aoa_to_sheet([[S.ev.name],[S.ev.org+' | '+S.ev.place+' | '+S.ev.time],[],headAtt(),...rowsAtt()]),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Daftar Hadir');dl('Daftar-Hadir.xlsx',new Blob([XLSX.write(wb,{bookType:'xlsx',type:'array'})]))};
+$('#xp').onclick=()=>{const{jsPDF}=window.jspdf,doc=new jsPDF({orientation:S.sesi.length>2?'l':'p'});doc.setFontSize(15);doc.text('Daftar Hadir: '+S.ev.name,14,16);doc.setFontSize(10);doc.text(S.ev.org+' | '+S.ev.place+' | '+S.ev.time,14,23);doc.autoTable({startY:29,head:[headAtt()],body:rowsAtt(),styles:{fontSize:9}});dl('Daftar-Hadir.pdf',doc.output('blob'))};
+$('#rs').onclick=async()=>{const sid=S.cur,rs=Object.values(S.ref[sid]||{});if(!rs.length||!confirm('Reset kehadiran '+sn(sid)+'?'))return;for(let i=0;i<rs.length;i+=400){const b=writeBatch(db);rs.slice(i,i+400).forEach(r=>b.delete(r));await b.commit()}};
 const wipe=async sub=>{const q=await getDocs(collection(db,'events',eid,sub));for(let i=0;i<q.docs.length;i+=400){const b=writeBatch(db);q.docs.slice(i,i+400).forEach(d=>b.delete(d.ref));await b.commit()}};
-async function setAtt(id,p){if(imp){alert('Simpan peserta ke cloud terlebih dahulu.');return}try{return await runTransaction(db,async t=>{const r=doc(db,'events',eid,'hadir',encodeURIComponent(id)),x=await t.get(r);if(x.exists())return false;t.set(r,{id,t:Date.now(),n:p.n,by:auth.currentUser.email});return true})}catch(e){stat('Gagal mencatat: '+e.message,'er')}}
-const delAtt=id=>deleteDoc(doc(db,'events',eid,'hadir',encodeURIComponent(id))).catch(e=>alert(e.message));
-$('#sv').onclick=async()=>{const ps=parts();if(!ps.length)return;if(Object.keys(S.att).length&&!confirm('Kehadiran yang sudah tercatat akan dihapus. Lanjutkan?'))return;$('#sv').disabled=true;try{await wipe('peserta');await wipe('hadir');for(let i=0;i<ps.length;i+=400){const b=writeBatch(db);ps.slice(i,i+400).forEach((p,j)=>b.set(doc(db,'events',eid,'peserta',encodeURIComponent(p.id)),{id:p.id,n:p.n,k:p.k,o:i+j}));await b.commit()}imp=false;$('#sv').hidden=true}catch(e){alert('Gagal menyimpan: '+e.message)}$('#sv').disabled=false};
+async function setAtt(id,p){if(imp){alert('Simpan peserta ke cloud terlebih dahulu.');return}const sid=S.cur;try{return await runTransaction(db,async t=>{const r=doc(db,'events',eid,'hadir',sid+'~'+encodeURIComponent(id)),x=await t.get(r);if(x.exists())return false;t.set(r,{id,s:sid,t:Date.now(),n:p.n,by:auth.currentUser.email});return true})}catch(e){stat('Gagal mencatat: '+e.message,'er')}}
+const delAtt=id=>{const r=(S.ref[S.cur]||{})[id];if(r)deleteDoc(r).catch(e=>alert(e.message))};
+$('#sv').onclick=async()=>{const ps=parts();if(!ps.length)return;if(Object.values(S.att).some(o=>Object.keys(o).length)&&!confirm('Kehadiran yang sudah tercatat akan dihapus. Lanjutkan?'))return;$('#sv').disabled=true;try{await wipe('peserta');await wipe('hadir');for(let i=0;i<ps.length;i+=400){const b=writeBatch(db);ps.slice(i,i+400).forEach((p,j)=>b.set(doc(db,'events',eid,'peserta',encodeURIComponent(p.id)),{id:p.id,n:p.n,k:p.k,o:i+j}));await b.commit()}imp=false;$('#sv').hidden=true}catch(e){alert('Gagal menyimpan: '+e.message)}$('#sv').disabled=false};
 function fillSel(){$('#evsel').innerHTML=evs.map(e=>`<option value="${esc(e.id)}"${e.id===eid?' selected':''}>${esc(e.name)}</option>`).join('')}
-async function newEvent(n){const id=doc(collection(db,'events')).id,o=JSON.parse(DEF);o.ev.name=n;await setDoc(doc(db,'events',id),{ev:o.ev,d:o.d,name:n,u:Date.now()});eid=id;watch()}
+async function newEvent(n){const id=doc(collection(db,'events')).id,o=JSON.parse(DEF);o.ev.name=n;await setDoc(doc(db,'events',id),{ev:o.ev,d:o.d,sesi:o.sesi,name:n,u:Date.now()});eid=id;watch()}
 $('#evsel').onchange=e=>{eid=e.target.value;watch()};
 $('#evnew').onclick=()=>{const n=prompt('Nama acara baru:');if(n)newEvent(n)};
 $('#out').onclick=()=>signOut(auth);
-function watch(){if(!eid||wid===eid)return;wid=eid;LS('kp_eid',eid);wu.forEach(u=>u());wu=[];S.rows=[];S.att={};imp=false;$('#sv').hidden=true;lastA='';
-wu.push(onSnapshot(doc(db,'events',eid),s=>{const o=s.data();if(!o||tm||s.metadata.hasPendingWrites)return;const a=JSON.stringify([o.ev,o.d]);if(a===lastA)return;lastA=a;S.ev={...S.ev,...o.ev};S.d={...S.d,...o.d,pos:{...DP(),...(o.d&&o.d.pos)}};fillInputs();renderAll()}));
+function watch(){if(!eid||wid===eid)return;wid=eid;LS('kp_eid',eid);wu.forEach(u=>u());wu=[];S.rows=[];S.att={};S.ref={};S.sesi=[{id:'s1',name:'Sesi 1'}];imp=false;$('#sv').hidden=true;lastA='';
+wu.push(onSnapshot(doc(db,'events',eid),s=>{const o=s.data();if(!o||tm||s.metadata.hasPendingWrites)return;const a=JSON.stringify([o.ev,o.d,o.sesi]);if(a===lastA)return;lastA=a;if(o.sesi&&o.sesi.length)S.sesi=o.sesi;S.ev={...S.ev,...o.ev};S.d={...S.d,...o.d,pos:{...DP(),...(o.d&&o.d.pos)}};fillInputs();renderAll()}));
 wu.push(onSnapshot(collection(db,'events',eid,'peserta'),s=>{if(imp)return;S.rows=s.docs.map(d=>d.data()).sort((a,b)=>a.o-b.o).map(x=>({ID:x.id,Nama:x.n,Keterangan:x.k||''}));S.map={n:'Nama',i:'ID',k:'Keterangan'};renderAll()}));
-wu.push(onSnapshot(collection(db,'events',eid,'hadir'),s=>{S.att={};s.docs.forEach(d=>{const x=d.data();S.att[x.id||d.id]=new Date(x.t).toLocaleString('id-ID')});renderAtt()}))}
+wu.push(onSnapshot(collection(db,'events',eid,'hadir'),s=>{S.att={};S.ref={};s.docs.forEach(d=>{const x=d.data(),k=x.s||S.sesi[0].id,i=x.id||d.id;(S.att[k]=S.att[k]||{})[i]=new Date(x.t).toLocaleString('id-ID');(S.ref[k]=S.ref[k]||{})[i]=d.ref});renderAtt()}))}
 function stopAll(){wu.forEach(u=>u());wu=[];if(eu)eu();eu=null;wid=''}
 function start(){stopAll();$('#who').textContent=auth.currentUser.email;eu=onSnapshot(collection(db,'events'),s=>{if(s.empty&&!s.metadata.fromCache){newEvent('Acara pertama');return}evs=s.docs.map(d=>({id:d.id,name:d.data().name||'(tanpa nama)'}));if(!eid||!evs.find(e=>e.id===eid))eid=evs[0]?evs[0].id:'';fillSel();watch()},e=>alert('Firestore: '+e.message))}
 function gate(m){const g=$('#gate');g.hidden=!m;if(!m)return;const inp='width:100%;padding:7px 9px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);color:var(--tx)';
